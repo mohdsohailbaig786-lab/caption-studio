@@ -1,0 +1,70 @@
+name: Vendor Caption Studio assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: caption-studio-vendor-assets
+jobs:
+  vendor:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch and verify redistributable browser assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          tmp=$(mktemp -d)
+          cd "$tmp"
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund --save-exact @huggingface/transformers@3.8.1 esbuild@0.25.12 @fontsource/noto-nastaliq-urdu@5 @fontsource/amiri@5 @fontsource/scheherazade-new@5 @fontsource/playfair-display@5 @fontsource/cinzel@5 @fontsource/prata@5 @fontsource/bebas-neue@5 @fontsource/oswald@5 @fontsource/eb-garamond@5
+          mkdir -p "$root/fonts" "$root/vendor"
+          node --input-type=module - "$root" <<'NODE'
+          import fs from 'node:fs';
+          const root = process.argv[2];
+          const fonts = {};
+          let css = '';
+          for (const slug of ['noto-nastaliq-urdu','amiri','scheherazade-new','playfair-display','cinzel','prata','bebas-neue','oswald','eb-garamond']) {
+            const pkg = 'node_modules/@fontsource/' + slug;
+            const license = fs.readFileSync(pkg + '/LICENSE', 'utf8');
+            if (!/SIL OPEN FONT LICENSE|Apache License/i.test(license)) throw new Error('Unrecognized license: '+slug);
+            fs.writeFileSync(root+'/fonts/'+slug+'-LICENSE.txt',license);
+            const faces = fs.readFileSync(pkg+'/400.css','utf8').match(/@font-face\s*\{[^}]+\}/g) ?? [];
+            for (const face of faces) {
+              const file = face.match(/files\/([^)'"\s]+\.woff2)/)?.[1];
+              if (!file || !/-(arabic|latin)-400-normal\.woff2$/.test(file)) continue;
+              const family = face.match(/font-family:\s*['"]([^'"]+)/)?.[1];
+              if (!family) throw new Error('Invalid family: '+slug);
+              const bytes = fs.readFileSync(pkg+'/files/'+file);
+              if (bytes.length < 100 || bytes.subarray(0,4).toString() !== 'wOF2') throw new Error('Invalid WOFF2: '+file);
+              fs.writeFileSync(root+'/fonts/'+file,bytes);
+              (fonts[family] ??= []).push('fonts/'+file);
+              css += face.replace(/src:[^;]+;/,'src:url("./'+file+'") format("woff2");')+'\n';
+            }
+            if (!Object.values(fonts).flat().some(f=>f.startsWith('fonts/'+slug+'-'))) throw new Error('No usable files: '+slug);
+          }
+          fs.writeFileSync(root+'/fonts/fonts.css',css);
+          fs.writeFileSync(root+'/fonts/manifest.json',JSON.stringify(fonts,null,2)+'\n');
+          NODE
+          ./node_modules/.bin/esbuild node_modules/@huggingface/transformers/dist/transformers.web.min.js --bundle --platform=browser --format=esm --target=es2022 --minify --legal-comments=inline --outfile="$root/vendor/transformers.js"
+          find node_modules -path '*/onnxruntime-web/dist/ort-wasm*' \( -name '*.wasm' -o -name '*.mjs' \) -type f -exec cp {} "$root/vendor/" \;
+          test -s "$root/vendor/transformers.js"
+          compgen -G "$root/vendor/ort-wasm*.wasm" >/dev/null
+          cp node_modules/@huggingface/transformers/LICENSE "$root/vendor/transformers-LICENSE.txt"
+          cp node_modules/onnxruntime-web/LICENSE "$root/vendor/onnxruntime-LICENSE.txt"
+          cp package-lock.json "$root/vendor/package-lock.json"
+          cd "$root"
+          find fonts vendor -type f -printf '%s %p\n' | sort -k2 | tee ASSET-SIZES.txt
+      - name: Commit verified assets to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add fonts vendor ASSET-SIZES.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Vendor Caption Studio fonts and Whisper browser runtime'
+          git push origin HEAD:main

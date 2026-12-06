@@ -1,0 +1,32 @@
+{
+  "Noto Nastaliq Urdu": [
+    "fonts/noto-nastaliq-urdu-arabic-400-normal.woff2",
+    "fonts/noto-nastaliq-urdu-latin-400-normal.woff2"
+  ],
+  "Amiri": [
+    "fonts/amiri-arabic-400-normal.woff2",
+    "fonts/amiri-latin-400-normal.woff2"
+  ],
+  "Scheherazade New": [
+    "fonts/scheherazade-new-arabic-400-normal.woff2",
+    "fonts/scheherazade-new-latin-400-normal.woff2"
+  ],
+  "Playfair Display": [
+    "fonts/playfair-display-latin-400-normal.woff2"
+  ],
+  "Cinzel": [
+    "fonts/cinzel-latin-400-normal.woff2"
+  ],
+  "Prata": [
+    "fonts/prata-latin-400-normal.woff2"
+  ],
+  "Bebas Neue": [
+    "fonts/bebas-neue-latin-400-normal.woff2"
+  ],
+  "Oswald": [
+    "fonts/oswald-latin-400-normal.woff2"
+  ],
+  "EB Garamond": [
+    "fonts/eb-garamond-latin-400-normal.woff2"
+  ]
+}

@@ -1,0 +1,61 @@
+name: Import curated Typography Library fonts
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: caption-studio-vendor-assets
+jobs:
+  fonts:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mohdsohailbaig786-lab/typography-library
+          ref: ead7df0e59723f8e04fb6c334738776215cb2e8a
+          path: typography-source
+          persist-credentials: false
+          sparse-checkout: |
+            catalog.js
+            fonts
+            licenses
+          sparse-checkout-cone-mode: false
+      - name: Verify and copy curated WOFF2 files and licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const source = 'typography-source/';
+          const list = JSON.parse(fs.readFileSync(source+'catalog.js','utf8').match(/const fonts\s*=\s*(\[[^\n]+\]);?/)[1]);
+          const selected = ["gulzar","aref-ruqaa","lateef","noto-naskh-arabic","reem-kufi","markazi-text","harmattan","el-messiri","readex-pro","rubik","cairo","tajawal","awami-nastaliq","bodoni-moda","cormorant-garamond","marcellus","great-vibes","dancing-script","anton","barlow-condensed","teko","black-ops-one","russo-one","orbitron","rajdhani","archivo-black","righteous","bungee","alfa-slab-one","lobster","space-grotesk"];
+          const manifest = JSON.parse(fs.readFileSync('fonts/manifest.json','utf8'));
+          const licenseMap = {};
+          let css = fs.readFileSync('fonts/fonts.css','utf8').split('\n/* Typography Library additions */')[0];
+          css += '\n/* Typography Library additions */\n';
+          for (const id of selected) {
+            const row = list.find(f=>f.id===id);
+            if (!row || row.weight!==400 || !/^fonts\/[a-z0-9-]+\.woff2$/.test(row.file) || !/^licenses\/[a-z0-9-]+\.txt$/.test(row.lic)) throw Error('Invalid catalog entry: '+id);
+            const bin = fs.readFileSync(source+row.file), lic = fs.readFileSync(source+row.lic,'utf8');
+            if(bin.length<100 || bin.subarray(0,4).toString()!=='wOF2' || !/SIL OPEN FONT LICENSE|Apache License/i.test(lic)) throw Error('Invalid font/license: '+id);
+            const localLicense='fonts/'+id+'-LICENSE.txt';
+            fs.writeFileSync(row.file,bin);
+            fs.writeFileSync(localLicense,lic);
+            const family = row.name;
+            manifest[family] = [row.file];
+            licenseMap[family] = localLicense;
+            const arabic = row.subset==='arabic' ? 'unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+10E60-10E7F,U+1EE00-1EEFF;' : '';
+            css += '@font-face{font-family:'+JSON.stringify(family)+';font-weight:400;font-style:normal;font-display:swap;src:url("./'+row.file.slice(6)+'") format("woff2");'+arabic+'}\n';
+          }
+          if(Object.keys(manifest).length!==40) throw Error('Expected exactly 40 families');
+          fs.writeFileSync('fonts/fonts.css',css);
+          fs.writeFileSync('fonts/manifest.json',JSON.stringify(manifest,null,2)+'\n');
+          fs.writeFileSync('fonts/typography-licenses.json',JSON.stringify(licenseMap,null,2)+'\n');
+          NODE
+          find fonts vendor -type f -printf '%s %p\n' | sort -k2 | tee ASSET-SIZES.txt
+          git add fonts ASSET-SIZES.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import 31 licensed fonts from Typography Library'
+          git push origin HEAD:main

@@ -56,7 +56,9 @@ jobs:
           test -s "$root/vendor/transformers.js"
           compgen -G "$root/vendor/ort-wasm*.wasm" >/dev/null
           cp node_modules/@huggingface/transformers/LICENSE "$root/vendor/transformers-LICENSE.txt"
-          cp node_modules/onnxruntime-web/LICENSE "$root/vendor/onnxruntime-LICENSE.txt"
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/LICENSE -o "$root/vendor/onnxruntime-LICENSE.txt"
+          grep -qi 'MIT License' "$root/vendor/onnxruntime-LICENSE.txt"
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/ThirdPartyNotices.txt -o "$root/vendor/onnxruntime-ThirdPartyNotices.txt"
           cp package-lock.json "$root/vendor/package-lock.json"
           cd "$root"
           find fonts vendor -type f -printf '%s %p\n' | sort -k2 | tee ASSET-SIZES.txt

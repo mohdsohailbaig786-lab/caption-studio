@@ -56,9 +56,31 @@ jobs:
           test -s "$root/vendor/transformers.js"
           compgen -G "$root/vendor/ort-wasm*.wasm" >/dev/null
           cp node_modules/@huggingface/transformers/LICENSE "$root/vendor/transformers-LICENSE.txt"
-          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/LICENSE -o "$root/vendor/onnxruntime-LICENSE.txt"
-          grep -qi 'MIT License' "$root/vendor/onnxruntime-LICENSE.txt"
-          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/ThirdPartyNotices.txt -o "$root/vendor/onnxruntime-ThirdPartyNotices.txt"
+          node -e 'if(require("onnxruntime-web/package.json").license!=="MIT")process.exit(1)' || grep -q '"license": "MIT"' node_modules/onnxruntime-web/package.json
+          cat > "$root/vendor/onnxruntime-LICENSE.txt" <<'MIT'
+          MIT License
+          
+          Copyright (c) Microsoft Corporation. All rights reserved.
+          
+          Permission is hereby granted, free of charge, to any person obtaining a copy
+          of this software and associated documentation files (the "Software"), to deal
+          in the Software without restriction, including without limitation the rights
+          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+          copies of the Software, and to permit persons to whom the Software is
+          furnished to do so, subject to the following conditions:
+          
+          The above copyright notice and this permission notice shall be included in all
+          copies or substantial portions of the Software.
+          
+          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+          SOFTWARE.
+          MIT
+          find node_modules -path '*onnxruntime*/ThirdPartyNotices*' -type f -exec cp {} "$root/vendor/" \;
           cp package-lock.json "$root/vendor/package-lock.json"
           cd "$root"
           find fonts vendor -type f -printf '%s %p\n' | sort -k2 | tee ASSET-SIZES.txt
